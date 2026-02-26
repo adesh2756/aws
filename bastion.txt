@@ -1,0 +1,228 @@
+====================================================================
+VPC SETUP USING BASTION SERVER (STEP-BY-STEP EXECUTION)
+====================================================================
+
+OBJECTIVE
+---------
+- Create VPC
+- Create Public & Private Subnets
+- Launch Bastion Server (Public)
+- Launch Database Server (Private)
+- Configure Security Groups
+- Connect to Private Server through Bastion
+
+
+====================================================================
+NETWORK DESIGN
+====================================================================
+
+VPC CIDR                  : 10.0.0.0/16
+Public Subnet (Bastion)   : 10.0.1.0/24
+Private Subnet (DB)       : 10.0.2.0/24
+
+
+====================================================================
+STEP 1: CREATE VPC
+====================================================================
+
+1. AWS Console → VPC
+2. Click Create VPC
+3. Select VPC only
+4. Enter:
+   Name: Bastion-VPC
+   CIDR: 10.0.0.0/16
+5. Create
+
+
+====================================================================
+STEP 2: CREATE SUBNETS
+====================================================================
+
+PUBLIC SUBNET
+-------------
+1. Subnets → Create Subnet
+2. VPC: Bastion-VPC
+3. Name: Public-Subnet
+4. AZ: Any
+5. CIDR: 10.0.1.0/24
+6. Create
+7. Edit subnet settings
+8. Enable Auto-assign Public IPv4
+
+
+PRIVATE SUBNET
+--------------
+1. Create Subnet
+2. VPC: Bastion-VPC
+3. Name: Private-Subnet
+4. AZ: Same AZ
+5. CIDR: 10.0.2.0/24
+6. Create
+Do NOT enable public IP.
+
+
+====================================================================
+STEP 3: CREATE INTERNET GATEWAY
+====================================================================
+
+1. Internet Gateways → Create
+2. Name: Bastion-IGW
+3. Create
+4. Attach to Bastion-VPC
+
+
+====================================================================
+STEP 4: CREATE PUBLIC ROUTE TABLE
+====================================================================
+
+1. Route Tables → Create
+2. Name: Public-RT
+3. VPC: Bastion-VPC
+4. Create
+
+Add Route:
+----------
+Destination: 0.0.0.0/0
+Target: Bastion-IGW
+
+Associate with:
+Public-Subnet
+
+
+====================================================================
+STEP 5: CREATE PRIVATE ROUTE TABLE
+====================================================================
+
+1. Create Route Table
+2. Name: Private-RT
+3. VPC: Bastion-VPC
+4. Create
+5. Associate with Private-Subnet
+
+Do NOT add internet route.
+
+
+====================================================================
+STEP 6: CREATE SECURITY GROUPS (VERY IMPORTANT)
+====================================================================
+
+A. BASTION SECURITY GROUP
+-------------------------
+Name: Bastion-SG
+VPC: Bastion-VPC
+
+Inbound:
+SSH (22) → Source: My IP
+
+Outbound:
+Allow All
+
+
+B. DATABASE SECURITY GROUP
+---------------------------
+Name: DB-SG
+VPC: Bastion-VPC
+
+Inbound:
+MySQL (3306) → Source: 10.0.1.0/24
+SSH (22)     → Source: Private IP of Bastion Server
+
+Outbound:
+Allow All
+
+DO NOT allow 0.0.0.0/0 for SSH.
+
+
+====================================================================
+STEP 7: LAUNCH EC2 INSTANCES
+====================================================================
+
+A. BASTION SERVER
+-----------------
+Name: Bastion-Server
+AMI: Ubuntu
+Subnet: Public-Subnet
+Auto-assign Public IP: Enabled
+Security Group: Bastion-SG
+Key Pair: bastion.pem
+Launch
+
+
+B. DATABASE SERVER
+------------------
+Name: DB-Server
+AMI: Ubuntu
+Subnet: Private-Subnet
+Auto-assign Public IP: Disabled
+Security Group: DB-SG
+Key Pair: dbserver.pem
+Launch
+
+
+====================================================================
+STEP 8: COPY DB KEY TO BASTION
+====================================================================
+
+From local PowerShell:
+
+scp -i bastion.pem dbserver.pem ubuntu@<BASTION_PUBLIC_IP>:/home/ubuntu/
+
+File is copied to Bastion.
+
+
+====================================================================
+STEP 9: CONNECT TO BASTION
+====================================================================
+
+ssh -i bastion.pem ubuntu@<BASTION_PUBLIC_IP>
+
+Verify files:
+ls
+
+You should see:
+dbserver.pem
+
+
+Fix permissions:
+chmod 400 dbserver.pem
+
+
+====================================================================
+STEP 10: CONNECT FROM BASTION TO DATABASE SERVER
+====================================================================
+
+Get Private IP of DB Server from EC2 console.
+
+From Bastion:
+
+ssh -i dbserver.pem ubuntu@10.0.2.x
+
+Connection successful.
+
+
+====================================================================
+STEP 11: OPTIONAL – INSTALL MYSQL ON DB SERVER
+====================================================================
+
+Inside DB server:
+
+sudo apt update
+sudo apt install mysql-server -y
+sudo systemctl start mysql
+sudo systemctl status mysql
+
+
+====================================================================
+SECURITY RESULT
+====================================================================
+
+✔ Database server has NO public IP
+✔ Cannot SSH directly from internet
+✔ Only Bastion server can SSH to DB
+✔ MySQL accessible only from 10.0.1.0/24
+✔ Secure jump-host architecture implemented
+
+
+====================================================================
+END OF FILE
+====================================================================

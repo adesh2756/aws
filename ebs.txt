@@ -1,0 +1,264 @@
+====================================================================
+WEEK 2 – AMAZON EBS & EC2 OPERATIONS
+====================================================================
+
+CONTENTS
+--------
+1. Create and Attach EBS Volume + Scale EC2 Instance
+2. Permanently Mount EBS on Linux (Data Persistence)
+3. Snapshot and Cross-Region Volume Migration
+
+
+====================================================================
+1A. CREATE AND ATTACH AN EBS VOLUME TO EC2
+====================================================================
+
+STEP 1: CREATE NEW EBS VOLUME
+-----------------------------
+1. Open AWS Console → EC2 Dashboard
+2. Click "Volumes" under Elastic Block Store
+3. Click "Create Volume"
+4. Choose:
+   - Volume Type: gp3 (recommended) or gp2
+   - Size: As required (example: 20 GB)
+   - Availability Zone: SAME AZ as EC2 instance
+5. Click "Create Volume"
+
+NOTE:
+EBS volume and EC2 must be in the same Availability Zone.
+
+
+STEP 2: ATTACH VOLUME TO EC2
+----------------------------
+1. Go to EC2 → Volumes
+2. Select the newly created volume
+3. Click Actions → Attach Volume
+4. Choose:
+   - Instance: Select target EC2
+   - Device Name: /dev/xvdf (example)
+5. Click Attach
+
+
+STEP 3: VERIFY ON EC2
+---------------------
+Connect via SSH:
+
+ssh -i key.pem ec2-user@<public-ip>
+
+Check disks:
+lsblk
+
+Identify new volume:
+Example: /dev/xvdf or /dev/nvme1n1
+
+
+====================================================================
+1B. SCALE EC2 INSTANCE (CHANGE CPU & RAM)
+====================================================================
+
+IMPORTANT:
+You must STOP the instance before changing type.
+
+STEPS
+-----
+1. Go to EC2 Dashboard → Instances
+2. Select instance
+3. Click "Instance State" → Stop
+4. After stopped:
+   Actions → Instance Settings → Change Instance Type
+5. Select new type (example: t2.small → t2.medium)
+   (Higher type = More CPU and RAM)
+6. Click Apply
+7. Start the instance again
+
+Instance now runs with updated CPU and RAM.
+
+
+====================================================================
+2. PERMANENTLY MOUNT EBS VOLUME (DATA PERSISTENCE)
+====================================================================
+
+OBJECTIVE
+---------
+Attach additional EBS volume and ensure it remains mounted
+after reboot using /etc/fstab.
+
+NOTE:
+On modern Nitro instances:
+Console name: /dev/xvdf
+Linux device: /dev/nvme1n1
+
+
+STEP 1: VERIFY DISK
+-------------------
+lsblk
+
+You should see:
+Root volume      : /dev/nvme0n1
+New EBS volume   : /dev/nvme1n1
+
+
+STEP 2: CREATE PARTITION
+------------------------
+fdisk /dev/nvme1n1
+
+Inside fdisk:
+m  → help
+n  → new partition
+p  → primary
+Enter → default values
+w  → write and exit
+
+Notify kernel:
+partprobe
+
+Verify:
+lsblk
+
+
+STEP 3: FORMAT PARTITION
+------------------------
+mkfs.xfs /dev/nvme1n1p1
+
+Verify:
+lsblk -fs
+
+
+STEP 4: CREATE MOUNT DIRECTORY
+-------------------------------
+mkdir /mnt/archana
+
+
+STEP 5: MOUNT VOLUME
+--------------------
+mount /dev/nvme1n1p1 /mnt/archana
+
+Verify:
+df -h
+
+
+STEP 6: MAKE MOUNT PERSISTENT
+-----------------------------
+Get UUID:
+blkid /dev/nvme1n1p1
+
+Example output:
+UUID="f1e294e6-7657-4761-bba5-bb2d0eab3936"
+
+Edit fstab:
+nano /etc/fstab
+
+Add line:
+UUID=f1e294e6-7657-4761-bba5-bb2d0eab3936  /mnt/archana  xfs  defaults,nofail  0  0
+
+Save and exit.
+
+Test:
+mount -a
+
+
+STEP 7: VERIFY AFTER REBOOT
+----------------------------
+reboot
+
+Reconnect and check:
+df -h
+
+Volume should mount automatically.
+
+
+DATA RECOVERY SCENARIO
+----------------------
+Detach volume:
+EC2 → Volumes → Actions → Detach
+
+Attach to another EC2 (same AZ):
+1. Attach volume
+2. SSH into new instance
+3. mkdir /mnt/archana
+4. mount /dev/nvme1n1p1 /mnt/archana
+
+All data will be available.
+
+
+SUMMARY FLOW
+------------
+Create → Attach → lsblk → fdisk → mkfs → mkdir → mount → fstab → reboot
+
+
+====================================================================
+3. SNAPSHOT & CROSS-REGION VOLUME MIGRATION
+====================================================================
+
+OBJECTIVE
+---------
+Create snapshot of EBS volume,
+copy it to another region,
+create volume from snapshot,
+attach to EC2 in destination region.
+
+
+STEP 1: CREATE SNAPSHOT
+-----------------------
+1. AWS Console → EC2 → Volumes
+2. Select EBS volume
+3. Actions → Create Snapshot
+4. Provide name and description
+5. Click Create Snapshot
+
+
+STEP 2: COPY SNAPSHOT TO ANOTHER REGION
+---------------------------------------
+1. Go to EC2 → Snapshots
+2. Select created snapshot
+3. Actions → Copy Snapshot
+4. Choose destination region
+5. Click Copy
+
+Wait until status = completed.
+
+
+STEP 3: SWITCH REGION
+---------------------
+Use region selector (top-right of console)
+Switch to destination region.
+
+
+STEP 4: CREATE VOLUME FROM SNAPSHOT
+------------------------------------
+1. EC2 → Snapshots
+2. Select copied snapshot
+3. Actions → Create Volume
+4. Choose:
+   - Volume Type
+   - Size
+   - Availability Zone
+5. Click Create Volume
+
+
+STEP 5: ATTACH TO EC2 IN DESTINATION REGION
+--------------------------------------------
+1. EC2 → Volumes
+2. Select new volume
+3. Actions → Attach Volume
+4. Choose:
+   - EC2 instance
+   - Device name
+5. Click Attach
+
+Now the volume contains the original data
+from the source region.
+
+
+FINAL RESULT
+------------
+Snapshot created →
+Copied to another region →
+Volume created from snapshot →
+Attached to new EC2 →
+Data successfully migrated.
+
+
+====================================================================
+END OF WEEK 2
+====================================================================

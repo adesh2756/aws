@@ -1,0 +1,185 @@
+====================================================================
+AMAZON ELASTIC FILE SYSTEM (EFS) – COMPLETE SETUP GUIDE
+====================================================================
+
+OVERVIEW
+--------
+Amazon Elastic File System (EFS) is a scalable, fully managed
+file storage service provided by AWS. It allows multiple EC2
+instances to access the same file system concurrently.
+
+EFS provides:
+- Shared file storage
+- High availability
+- Automatic scaling
+- Multi-instance access
+
+NOTE:
+EFS works with Linux-based EC2 instances.
+(Commonly Amazon Linux, RHEL, Ubuntu, etc.)
+It uses NFS protocol (Port 2049).
+
+
+====================================================================
+STEP 1: LAUNCH TWO EC2 INSTANCES
+====================================================================
+
+Instance 1:
+-----------
+Name           : EFS-1
+AMI            : Amazon Linux
+Instance Type  : t2.micro
+Key Pair       : EFS (or your key)
+Subnet         : Subnet-1a
+Security Group :
+    - Allow SSH (Port 22)
+    - Allow NFS (Port 2049) from Anywhere or VPC CIDR
+
+Launch the instance.
+
+Instance 2:
+-----------
+Repeat same configuration:
+Name           : EFS-2
+Subnet         : Subnet-1b
+Same Security Group (NFS enabled)
+
+
+====================================================================
+STEP 2: CREATE EFS FILE SYSTEM
+====================================================================
+
+1. AWS Console → EFS Service
+2. Click "Create File System"
+3. Configuration:
+   - Name: Optional
+   - VPC: Default (or your VPC)
+   - Enable Regional setting
+4. Click Next
+
+NETWORK SETTINGS
+----------------
+1. Remove default security groups
+2. Select the Security Group that allows:
+   - NFS (Port 2049)
+3. Review and click Create
+
+EFS file system is now ready.
+
+
+====================================================================
+STEP 3: ACCESS EC2 INSTANCES
+====================================================================
+
+Open TWO PowerShell terminals.
+
+For each instance:
+
+SSH into instance:
+------------------
+ssh -i path-to-key.pem ec2-user@<public-ip>
+
+Switch to root:
+---------------
+sudo su
+
+Create mount directory:
+-----------------------
+mkdir /efs
+
+Install EFS utilities:
+----------------------
+yum install -y amazon-efs-utils
+
+Verify installation (optional):
+-------------------------------
+efs-utils --version
+
+Repeat the above for BOTH EFS-1 and EFS-2.
+
+
+====================================================================
+STEP 4: ATTACH (MOUNT) EFS TO INSTANCES
+====================================================================
+
+1. Go to AWS Console → EFS
+2. Select your EFS File System
+3. Click "Attach"
+4. Choose "Mount via DNS"
+5. Copy the mount command shown
+
+Example format:
+---------------
+mount -t efs fs-12345678:/ /efs
+
+OR using helper:
+---------------
+mount -t efs -o tls fs-12345678:/ /efs
+
+6. Paste and execute the command on BOTH instances.
+
+
+====================================================================
+STEP 5: VERIFY SHARED STORAGE
+====================================================================
+
+On EFS-1:
+---------
+cd /efs
+touch file1.txt
+ls
+
+On EFS-2:
+---------
+cd /efs
+ls
+
+You should see:
+file1.txt
+
+This confirms:
+- EFS is shared
+- Real-time synchronization works
+- Both instances access same storage
+
+
+====================================================================
+ARCHITECTURE SUMMARY
+====================================================================
+
+EFS (Regional Service)
+        |
+        | NFS (Port 2049)
+        |
+---------------------------------
+|               |               |
+EFS-1        EFS-2        (More Instances)
+Subnet-1a    Subnet-1b
+
+
+====================================================================
+IMPORTANT NOTES
+====================================================================
+
+1. EFS is regional (accessible across multiple AZs).
+2. EBS is AZ-specific (not shared by default).
+3. EFS supports concurrent multi-instance access.
+4. Security Group must allow Port 2049 (NFS).
+5. EFS automatically scales storage size.
+
+
+====================================================================
+FINAL RESULT
+====================================================================
+
+- Created two EC2 instances
+- Created EFS file system
+- Mounted EFS on both instances
+- Verified shared file access
+
+EFS successfully configured and tested.
+
+
+====================================================================
+END OF DOCUMENT
+====================================================================

@@ -1,0 +1,266 @@
+====================================================================
+WEEK 5 – VPC CREATION & EC2 CONNECTION (STEP-BY-STEP EXECUTION)
+====================================================================
+
+OBJECTIVE
+---------
+Create:
+- Custom VPC
+- Public Subnet
+- Private Subnet
+- Internet Gateway
+- Route Tables
+- Security Groups
+- Launch Public & Private EC2
+- Enable Internet for Public EC2
+- Enable Internet for Private EC2 via NAT
+
+
+====================================================================
+STEP 1: CREATE VPC
+====================================================================
+
+1. Login to AWS Console
+2. Search and open "VPC"
+3. Click "Create VPC"
+4. Select: VPC only
+5. Enter:
+
+   Name: Custom-VPC
+   IPv4 CIDR block: 10.0.0.0/16
+
+6. Click Create
+
+VPC created successfully.
+
+
+====================================================================
+STEP 2: CREATE PUBLIC SUBNET
+====================================================================
+
+1. Go to Subnets
+2. Click Create Subnet
+3. Select VPC: Custom-VPC
+4. Availability Zone: Choose any (example ap-south-1a)
+5. Subnet Name: Public-Subnet
+6. IPv4 CIDR: 10.0.1.0/24
+7. Click Create
+
+Enable Public IP auto assignment:
+
+8. Select Public-Subnet
+9. Click "Edit subnet settings"
+10. Enable: Auto-assign public IPv4
+11. Save
+
+
+====================================================================
+STEP 3: CREATE PRIVATE SUBNET
+====================================================================
+
+1. Click Create Subnet
+2. Select VPC: Custom-VPC
+3. Availability Zone: Same or different AZ
+4. Subnet Name: Private-Subnet
+5. IPv4 CIDR: 10.0.2.0/24
+6. Click Create
+
+Do NOT enable auto-assign public IP.
+
+
+====================================================================
+STEP 4: CREATE INTERNET GATEWAY
+====================================================================
+
+1. Go to Internet Gateways
+2. Click Create Internet Gateway
+3. Name: Custom-IGW
+4. Click Create
+5. Click Attach to VPC
+6. Select Custom-VPC
+7. Click Attach
+
+Internet Gateway attached.
+
+
+====================================================================
+STEP 5: CREATE PUBLIC ROUTE TABLE
+====================================================================
+
+1. Go to Route Tables
+2. Click Create Route Table
+3. Name: Public-RT
+4. Select VPC: Custom-VPC
+5. Click Create
+
+Add Internet Route:
+
+6. Select Public-RT
+7. Go to Routes tab
+8. Click Edit Routes
+9. Add Route:
+
+   Destination: 0.0.0.0/0
+   Target: Internet Gateway (Custom-IGW)
+
+10. Save
+
+Associate with Public Subnet:
+
+11. Go to Subnet Associations
+12. Click Edit
+13. Select Public-Subnet
+14. Save
+
+
+====================================================================
+STEP 6: CREATE PRIVATE ROUTE TABLE
+====================================================================
+
+1. Click Create Route Table
+2. Name: Private-RT
+3. Select VPC: Custom-VPC
+4. Click Create
+
+Do NOT add Internet route.
+
+Associate:
+
+5. Subnet Associations → Edit
+6. Select Private-Subnet
+7. Save
+
+
+====================================================================
+STEP 7: CREATE NAT GATEWAY (FOR PRIVATE INTERNET ACCESS)
+====================================================================
+
+1. Go to NAT Gateways
+2. Click Create NAT Gateway
+3. Subnet: Public-Subnet
+4. Click Allocate Elastic IP
+5. Click Create NAT Gateway
+
+Wait until status becomes Available.
+
+Add NAT route to Private Route Table:
+
+6. Go to Route Tables
+7. Select Private-RT
+8. Routes → Edit
+9. Add Route:
+
+   Destination: 0.0.0.0/0
+   Target: NAT Gateway
+
+10. Save
+
+
+====================================================================
+STEP 8: CREATE SECURITY GROUP
+====================================================================
+
+1. Go to Security Groups
+2. Click Create Security Group
+3. Name: Web-SG
+4. Select VPC: Custom-VPC
+
+Inbound Rules:
+--------------
+Add:
+
+SSH  (22)   → My IP
+HTTP (80)   → Anywhere
+HTTPS (443) → Anywhere
+
+Click Create.
+
+
+====================================================================
+STEP 9: LAUNCH PUBLIC EC2
+====================================================================
+
+1. Go to EC2 → Launch Instance
+2. Name: Public-EC2
+3. AMI: Amazon Linux
+4. Instance Type: t2.micro
+5. Key Pair: Select existing key
+6. Network Settings:
+   - VPC: Custom-VPC
+   - Subnet: Public-Subnet
+   - Auto-assign Public IP: Enabled
+   - Security Group: Web-SG
+7. Launch
+
+After launch:
+- Copy Public IP
+- SSH into instance
+
+
+====================================================================
+STEP 10: LAUNCH PRIVATE EC2
+====================================================================
+
+1. Launch another EC2
+2. Name: Private-EC2
+3. Same AMI
+4. Same instance type
+5. Network Settings:
+   - VPC: Custom-VPC
+   - Subnet: Private-Subnet
+   - Auto-assign Public IP: Disabled
+   - Security Group: Web-SG
+6. Launch
+
+This instance will NOT have Public IP.
+
+
+====================================================================
+STEP 11: TEST CONNECTIONS
+====================================================================
+
+Public EC2:
+-----------
+SSH into it:
+ssh -i key.pem ec2-user@<public-ip>
+
+Test internet:
+ping google.com
+curl google.com
+
+Should work.
+
+
+Private EC2:
+------------
+Cannot SSH directly from local machine.
+
+To access:
+1. SSH into Public EC2
+2. From Public EC2:
+   ssh ec2-user@<private-ip>
+
+Test internet:
+ping google.com
+
+Should work via NAT.
+
+
+====================================================================
+FINAL RESULT
+====================================================================
+
+✔ Custom VPC created
+✔ Public & Private Subnets created
+✔ Internet Gateway configured
+✔ NAT Gateway configured
+✔ Route Tables configured correctly
+✔ Public EC2 has internet access
+✔ Private EC2 has outbound internet only
+
+VPC setup completed successfully.
+
+
+====================================================================
+END OF FILE
+====================================================================

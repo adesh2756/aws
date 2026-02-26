@@ -1,0 +1,234 @@
+====================================================================
+AMAZON EC2 CREATION AND CONNECTION GUIDE
+(Linux & Windows – SSH, PuTTY, CloudShell, RDP)
+====================================================================
+
+
+====================================================================
+PART 1: CONNECTING TO LINUX (UBUNTU) EC2 USING PuTTY (.PPK)
+====================================================================
+
+PREREQUISITES
+-------------
+- EC2 Ubuntu instance running
+- .ppk private key file
+- PuTTY installed (Windows)
+  Download: https://putty.org
+
+
+STEP 1: CHECK SECURITY GROUP
+----------------------------
+Go to:
+EC2 → Security Groups → Inbound Rules
+
+Ensure rule exists:
+Type   : SSH
+Port   : 22
+Source : My IP
+
+If SSH is blocked, connection will fail.
+
+
+STEP 2: OPEN PuTTY
+------------------
+1. Launch PuTTY.
+2. In Session screen:
+
+   Host Name (or IP address):
+   ubuntu@<PUBLIC-IP>
+
+   Example:
+   ubuntu@3.110.xxx.xxx
+
+   (Get Public DNS/IP from EC2 → Instances → Connect → Copy DNS)
+
+
+STEP 3: ATTACH .PPK KEY
+-----------------------
+In left menu:
+Connection → SSH → Auth → Credentials
+
+1. Click Browse
+2. Select your .ppk file
+3. Click Open
+
+
+STEP 4: CONNECT
+---------------
+Click Open.
+
+- First time → Click Yes (Security Alert)
+- Login happens automatically as: ubuntu
+
+You are now connected to Ubuntu EC2.
+
+
+VERIFY CONNECTION
+-----------------
+Run:
+whoami
+
+Expected Output:
+ubuntu
+
+
+====================================================================
+PART 2: CONNECTING USING PuTTY WITH .PEM KEY (CONVERT TO .PPK)
+====================================================================
+
+PREREQUISITES
+-------------
+- EC2 Ubuntu instance running
+- Public IPv4 or Elastic IP
+- Key pair (.pem file)
+- PuTTY and PuTTYgen installed
+
+
+STEP 1: CONVERT .PEM TO .PPK
+----------------------------
+PuTTY cannot use .pem directly.
+
+1. Open PuTTYgen
+2. Click Load
+3. Select your .pem file
+   (Change file type to "All Files")
+4. Click Open
+5. Click Save Private Key
+6. Save as keyname.ppk
+
+Conversion complete.
+
+
+STEP 2: GET PUBLIC DNS/IP
+-------------------------
+AWS Console → EC2 → Instances → Connect → Copy DNS Name
+
+
+STEP 3: CONFIGURE PuTTY
+-----------------------
+1. Open PuTTY
+
+Session:
+Host Name:
+ubuntu@<PUBLIC-DNS>
+
+2. Load Private Key:
+Connection → SSH → Auth → Credentials
+Click Browse → Select .ppk file
+
+
+STEP 4: CONNECT
+---------------
+Click Open.
+Click Yes if security prompt appears.
+
+Login user: ubuntu
+
+You are now connected.
+
+
+VERIFY
+------
+whoami
+Expected output:
+ubuntu
+
+
+====================================================================
+PART 3: CONNECTING USING AWS CLOUDSHELL
+====================================================================
+
+1. Create EC2 instance with a key pair (.pem).
+2. Log in to AWS Console.
+3. Click CloudShell icon (top-right terminal icon).
+4. Go to AWS Services → EC2.
+5. Select your instance → Click Connect.
+6. Choose SSH Client tab.
+7. Copy the ssh -i command shown.
+
+Example:
+ssh -i "key.pem" ubuntu@<public-dns>
+
+8. Paste in CloudShell and run.
+
+It will fail with:
+"key pair not available" or "no such file"
+
+Reason:
+The key file is not uploaded to CloudShell.
+
+
+UPLOAD KEY TO CLOUDSHELL
+------------------------
+9. In CloudShell, click "+" (Actions).
+10. Select Upload File.
+11. Upload your .pem file.
+
+
+CONNECT AGAIN
+-------------
+12. Copy ssh command again.
+13. Paste and execute in CloudShell.
+
+You are now successfully connected.
+
+
+====================================================================
+PART 4: CREATE WINDOWS EC2 INSTANCE & CONNECT VIA RDP
+====================================================================
+
+STEP 1: LAUNCH WINDOWS INSTANCE
+--------------------------------
+1. AWS Console → EC2 → Launch Instance
+2. Choose AMI:
+   Windows Server 2019 or 2022
+3. Choose Instance Type (e.g., t2.micro)
+4. Configure instance details
+5. Add storage if required
+6. Configure Security Group:
+   Allow RDP
+   Port: 3389
+   Source: My IP (recommended)
+7. Create or select Key Pair
+   Download .pem file
+8. Click Launch
+
+
+STEP 2: GET PUBLIC DNS/IP
+-------------------------
+EC2 → Instances → Select Instance
+Note Public DNS (IPv4) or Public IP
+
+
+STEP 3: RETRIEVE ADMIN PASSWORD
+--------------------------------
+1. Select Instance → Connect → RDP Client
+2. Click Get Password
+3. Upload your .pem key file
+4. Click Decrypt Password
+5. Copy Administrator password
+
+
+STEP 4: CONNECT USING RDP
+-------------------------
+On local Windows machine:
+
+1. Open Remote Desktop (mstsc)
+2. Enter Public DNS/IP
+3. Click Connect
+4. Login details:
+   Username: Administrator
+   Password: (Decrypted password)
+
+Click OK.
+
+
+STEP 5: SUCCESS
+---------------
+Windows desktop will appear.
+You can now use the EC2 instance like a normal Windows machine.
+
+
+====================================================================
+END OF DOCUMENT
+====================================================================
